@@ -39,7 +39,7 @@ dialog label{display:block}dialog select,textarea{width:100%}#dOut{width:min(110
 <dialog id="dR"><h2>תפקיד אחר</h2><input id="rn" maxlength="24" aria-label="שם התפקיד" placeholder="למשל: הזמנות" style="width:100%"><div class="row"><button id="rs" class="main">שמירה</button><button data-close>ביטול</button></div></dialog>
 <dialog id="dH"><h2>שעות ושכר</h2><div class="row" id="hT"></div><div id="hB"></div><p id="hM" role="status"></p><div class="row"><button id="hP" class="main">שמירת PDF</button><button id="hX">שמירת Excel</button><button data-close>סגירה</button></div>
 <h3>שעות קבועות</h3><div id="hS"><label>סגירה ראשון עד רביעי<input type="time" id="cW" data-set="closeW"></label><label>סגירה חמישי<input type="time" id="cT" data-set="closeT"></label><label>לילה חמישי, משעה<input type="time" id="nF" data-set="nightF"></label><label>לילה, עד שעה<input type="time" id="nT" data-set="nightT"></label></div>
-<p class="mute">בוקר: פתיחה מ-5:00, רגיל מ-6:00, עד 14:00. ערב מ-14:00 עד הסגירה. שישי עד 15:00. שעה אחרת שקבעת לעובד בלוח גוברת. החישוב לפי הסידור ולא לפי שעון נוכחות, ובלי נסיעות, הפסקות וחגים. שעות נוספות: מעל 8 שעות ביום, 7 בשישי או 42 בשבוע. שעתיים ראשונות 125%, ומשם 150%. משמרת לילה: 150% על כל השעות.</p></dialog>
+<p class="mute">בוקר: פתיחה מ-5:00, רגיל מ-6:00, עד 14:00. ערב מ-14:00 עד הסגירה. שישי עד 15:00. שעה אחרת שקבעת לעובד בלוח גוברת. החישוב לפי הסידור ולא לפי שעון נוכחות, ובלי נסיעות וחגים. ההפסקה כלולה בשכר. שעות נוספות: מעל 8 שעות ביום, גם בשישי, או 42 בשבוע. שעתיים ראשונות 125%, ומשם 150%. משמרת לילה: 150% על כל השעות.</p></dialog>
 <dialog id="dOut"><h2>הסידור המוכן</h2><img id="pic" alt="סידור המשמרות השבועי"><div class="row"><button id="pdf" class="main">שמירת PDF</button><button id="png">שמירת תמונה</button><button data-close>סגירה</button></div><p id="oMsg" role="status"></p></dialog>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
@@ -136,13 +136,13 @@ const span=(k,s)=>{const d=+k[0];if(k=='4n')return[cfg.nightF,cfg.nightT];if(d==
 function base(k){return on(k).sort((a,b)=>a.name.localeCompare(b.name,'he')).map(x=>{let[f,t]=span(k,x);if(k[1]=='e'){const m=E[eid(week,x.id)]?.slots?.[k[0]+'m'];if(m?.on){const e=span(k[0]+'m',m)[1];if(e>f)f=e}}
  let h=null,why='';if(!f||!t)why=k=='4n'?'חסרות שעות הלילה':'חסרה שעת סגירה';else{h=mn(t)-mn(f);if(h<=0&&(k=='4n'||(k[1]=='e'&&!x.t&&t<'06:00')))h+=1440;if(h<=0){h=null;why='שעת הסיום לפני ההתחלה'}else h/=60}
  const w=W.find(w=>w.id==x.id)?.wage||0;return{id:x.id,name:x.name,k,f,t,h,why,w}})}
-/* חלוקה לתעריפים: יום רגיל 8 שעות, שישי 7, שבוע 42. שעתיים ראשונות מעבר לזה 125%, והשאר 150%. לילה: כל השעות 150% */
+/* חלוקה לתעריפים: יום 8 שעות כולל הפסקה בתשלום, גם בשישי, שבוע 42. שעתיים ראשונות מעבר לזה 125%, והשאר 150%. לילה: כל השעות 150% */
 function split(){const m={},st={};for(let d=0;d<6;d++)for(const k of keysOf(d))for(const x of base(k)){if(x.h==null)continue;const o=st[x.id]||={wk:0},y=o[k=='4n'?'n':d]||={a:0,b:0};let q=x.h,a=0,b=0,c=0;
- if(k=='4n'){c=q;o.wk+=Math.min(q,7)}else{a=Math.max(0,Math.min(q,(d==5?7:8)-y.a,42-o.wk));y.a+=a;o.wk+=a;q-=a;b=Math.min(q,2-y.b);y.b+=b;c=q-b}m[k+x.id]=[a,b,c]}return m}
+ if(k=='4n'){c=q;o.wk+=Math.min(q,8)}else{a=Math.max(0,Math.min(q,8-y.a,42-o.wk));y.a+=a;o.wk+=a;q-=a;b=Math.min(q,2-y.b);y.b+=b;c=q-b}m[k+x.id]=[a,b,c]}return m}
 function calc(k){const m=split();return base(k).map(x=>{const[a,b,c]=m[k+x.id]||[0,0,0];return{...x,a,b,c,pay:x.h!=null&&x.w?Math.round((a+b*1.25+c*1.5)*x.w*100)/100:null}})}
 const rates=x=>[x.b?num(x.b)+' ב-125%':'',x.c?num(x.c)+' ב-150%':''].filter(Boolean).join(', ');
 let hd=0;const dayRows=d=>keysOf(d).flatMap(calc),byWorker=l=>{const m=new Map;for(const x of l){const o=m.get(x.id)||{name:x.name,h:0,pay:0,w:x.w,a:0,b:0,c:0};o.h+=x.h||0;o.a+=x.a;o.b+=x.b;o.c+=x.c;o.pay+=x.pay||0;m.set(x.id,o)}return[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'he'))};
-const gaps=l=>{const a=[...new Set(l.filter(x=>x.why).map(x=>x.why))],n=[...new Set(l.filter(x=>!x.w).map(x=>x.name))];return[...a.map(x=>x+', ולכן הסיכום חלקי.'),...(l.some(x=>x.k=='4n'&&x.h>7)?['משמרת הלילה ארוכה מ-7 שעות. כל השעות חושבו ב-150%, וצריך לבדוק עם הנהלת החשבונות אם מגיע יותר.']:[]),...(n.length?['לא הוגדר שכר לשעה, והסכום בלעדיהם: '+n.join(', ')+'.']:[])]};
+const gaps=l=>{const a=[...new Set(l.filter(x=>x.why).map(x=>x.why))],n=[...new Set(l.filter(x=>!x.w).map(x=>x.name))];return[...a.map(x=>x+', ולכן הסיכום חלקי.'),...(l.some(x=>x.k=='4n'&&x.h>8)?['משמרת הלילה ארוכה מ-8 שעות. כל השעות חושבו ב-150%, וצריך לבדוק עם הנהלת החשבונות אם מגיע יותר.']:[]),...(n.length?['לא הוגדר שכר לשעה, והסכום בלעדיהם: '+n.join(', ')+'.']:[])]};
 const hName=d=>d<6?'יום '+DAYS[d]+' '+dm(add(week,d)):'שבוע '+dm(week)+' עד '+dm(add(week,5));
 /* אותו מבנה למסך, ל-PDF ול-Excel */
 function parts(d){if(d<6)return keysOf(d).map(k=>{const l=calc(k);return{t:title(k),head:['עובד','שעות','סה״כ','שכר'],rows:l.map(x=>[x.name,x.why||h(x.f)+'-'+h(x.t)+(rates(x)?' ('+rates(x)+')':''),x.h==null?'':num(x.h),x.pay==null?'':nis(x.pay)]),foot:['סה״כ '+title(k),l.length+' עובדים',num(sum(l,'h')),nis(sum(l,'pay'))]}}).filter(p=>p.rows.length);
