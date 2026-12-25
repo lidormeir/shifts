@@ -57,7 +57,7 @@ const tm=(p,ms=15000)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n({code
 const NAME=/^[א-תa-zA-Z0-9'-]+( [א-תa-zA-Z0-9'-]+)*$/;
 const app=initializeApp(CFG),auth=getAuth(app),fs=getFirestore(app);
 const KEY='shift-form-1';let WEEK=ilWeek(),S={name:'',week:WEEK,a:{},note:''};
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o){S.name=o.name||'';S.pin=o.pin||'';if(o.week==WEEK)S=o}}catch(e){}
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){S.name=o.name||'';S.pin=o.pin||'';S.sent=o.sent||'';if(o.week==WEEK)S=o}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const def={m:d=>({f:'05:00',t:d==5?'15:00':'14:00'}),e:()=>({f:'14:00'}),n:()=>true};
 const opts=(l,v)=>l.map(t=>`<option ${t==v?'selected':''}>${t}</option>`).join('');
@@ -74,13 +74,14 @@ function bad(){let e='';const nm=norm(S.name);if(!nm)e='חסר השם שלך.';e
 $('days').onclick=e=>{const{d,b}=e.target.dataset;if(!b)return;const a=S.a[d]||{};if(a[b])delete a[b];else if(b=='x')S.a[d]={x:true};else{delete a.x;a[b]=def[b](+d)}if(!(b=='x'&&S.a[d]?.x))S.a[d]=a;$('err').textContent='';draw();$('b'+d+b).focus()};
 $('days').onchange=e=>{const{d,k,p}=e.target.dataset;if(p){S.a[d][k][p]=e.target.value;link()}};
 $('name').value=S.name;$('pin').value=S.pin||'';$('pin').oninput=e=>{S.pin=e.target.value=e.target.value.replace(/[^0-9]/g,'');link()};$('note').value=S.note;
+$('name').onchange=()=>{if(S.sent&&norm(S.name)&&norm(S.name)!=S.sent){S.a={};S.pin='';S.note='';S.sent='';$('pin').value=$('note').value='';draw();$('err').textContent='שם אחר, אז הטופס התחיל מחדש. צריך קוד אישי ולסמן את הימים.'}};
 $('name').oninput=e=>{S.name=e.target.value;link()};$('note').oninput=e=>{S.note=e.target.value;link()};
 $('go').onclick=()=>{if(bad())return;const b=$('go');b.disabled=true;b.textContent='שולח…';const end=t=>{b.disabled=false;b.textContent='שליחה';$('err').textContent=t||''};
  const name=norm(S.name).slice(0,30),week=S.week;
  (async()=>{await auth.authStateReady();const u=auth.currentUser||(await tm(signInAnonymously(auth))).user;
  const avail={};for(let d=0;d<6;d++){const x=S.a[d],o={};if(x.m)o.m={f:x.m.f,t:x.m.t};if(x.e)o.e={f:x.e.f};if(x.n)o.n=true;if(x.x)o.x=true;avail[d]=o}
  const pin=S.pin,b=writeBatch(fs);b.set(doc(fs,'claims',name),{pin});b.set(doc(fs,'subs',week+'_'+u.uid+'_'+hash(name)),{week,name,pin,avail,note:norm(S.note).slice(0,200),at:serverTimestamp()});await tm(b.commit())})()
- .then(()=>{end();$('okT').textContent='ההגשה של '+name+' נקלטה, לשבוע '+dm(week)+' עד '+dm(add(week,5));$('frm').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('okT').focus()},
+ .then(()=>{S.sent=name;save();end();$('okT').textContent='ההגשה של '+name+' נקלטה, לשבוע '+dm(week)+' עד '+dm(add(week,5));$('frm').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('okT').focus()},
  e=>{console.error(e);end(e.code=='permission-denied'?'השם הזה כבר רשום עם קוד אחר. אם זה השם שלך ושכחת את הקוד, פונים למנהל. אם יש עוד מישהו עם השם שלך, מוסיפים אות של שם המשפחה.':'השליחה לא הצליחה. צריך לבדוק שיש אינטרנט ולנסות שוב.')})};
 $('again').onclick=()=>{$('ok').hidden=true;$('frm').hidden=false};
 draw();let extra=0;
