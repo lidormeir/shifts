@@ -24,6 +24,7 @@ label b{display:block;margin-bottom:4px}input,textarea{width:100%}
 <div id="clkB">הזמן שנותר להגיש<b id="clk" role="timer"></b></div>
 <main id="shut" hidden><h2>ההגשה סגורה עכשיו</h2><p>אפשר להגיש ולתקן מיום ראשון ב-12:00 עד יום שלישי ב-8:00 בבוקר. אם משהו דחוף, פונים למנהל.</p></main>
 <main id="frm"><label><b>השם שלך</b><input id="name" autocomplete="given-name" maxlength="30" placeholder="שם פרטי"><span class="mute">אותו שם בכל שבוע. אם יש עוד מישהו עם השם שלך, מוסיפים אות של שם המשפחה.</span></label>
+<label><b>קוד אישי, 4 ספרות</b><input id="pin" type="text" inputmode="numeric" autocomplete="off" maxlength="4" dir="ltr" style="-webkit-text-security:disc"><span class="mute">פעם ראשונה? בוחרים קוד וזוכרים אותו. מאז רק עם הקוד הזה אפשר להגיש בשם שלך. לא להשתמש בקוד של הבנק או הטלפון.</span></label>
 <h2 id="wkT" style="font-size:20px"></h2>
 <div id="days" style="display:grid;gap:18px"></div>
 <label><b>הערה (לא חובה)</b><textarea id="note" rows="2" maxlength="200"></textarea></label>
@@ -33,7 +34,7 @@ label b{display:block;margin-bottom:4px}input,textarea{width:100%}
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInAnonymously}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import{getFirestore,doc,setDoc,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import{getFirestore,doc,writeBatch,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import{CFG}from"./config.js";
 {
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי'];
@@ -50,12 +51,13 @@ const left=ms=>{const s=Math.ceil(ms/1000),d=s/86400|0,h=s%86400;return(d?(d==1?
 /* חלון ההגשה: ראשון 12:00 עד שלישי 8:00, שעון ישראל. מי שאוכף אותו הוא firestore.rules */
 const il=()=>{const o=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(p=>[p.type,p.value]));const d=o.year+'-'+o.month+'-'+o.day,u=new Date(d+'T12:00:00Z').getUTCDay();return{d,u,s:u*86400+ +o.hour*3600+ +o.minute*60+ +o.second}};
 const winLeft=()=>{const s=il().s;return s>=43200&&s<201600?(201600-s)*1000:0},ilWeek=()=>{const{d,u}=il();return add(d,7-u)};
-const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
+const norm=s=>String(s||'').replace(/[׳’‘]/g,"'").replace(/[״“”]/g,'"').replace(/[\u200e\u200f\u202a-\u202e]/g,'').trim().replace(/\s+/g,' ');
 const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of s){const n=c.codePointAt();a=Math.imul(a^n,2654435761);b=Math.imul(b^n,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
 const tm=(p,ms=15000)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n({code:'timeout'}),ms))]);
+const NAME=/^[א-תa-zA-Z0-9'-]+( [א-תa-zA-Z0-9'-]+)*$/;
 const app=initializeApp(CFG),auth=getAuth(app),fs=getFirestore(app);
 const KEY='shift-form-1';let WEEK=ilWeek(),S={name:'',week:WEEK,a:{},note:''};
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o){S.name=o.name||'';if(o.week==WEEK)S=o}}catch(e){}
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){S.name=o.name||'';S.pin=o.pin||'';if(o.week==WEEK)S=o}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const def={m:d=>({f:'05:00',t:d==5?'15:00':'14:00'}),e:()=>({f:'14:00'}),n:()=>true};
 const opts=(l,v)=>l.map(t=>`<option ${t==v?'selected':''}>${t}</option>`).join('');
@@ -68,18 +70,18 @@ function draw(){
  (a.e?`<div class="hrs row"><b>ערב, מאיזו שעה</b>${sel(d,'e','f',times(14,20),a.e.f,'מאיזו שעה')} עד הסגירה</div>`:'')+'</section>'}).join('');
  link()}
 const link=save;
-function bad(){let e='';if(!S.name.trim())e='חסר השם שלך.';else{const m=DAYS.filter((n,d)=>!Object.keys(S.a[d]||{}).length);if(m.length)e='עוד לא סימנת: '+m.join(', ')+'.';else{const t=DAYS.filter((n,d)=>S.a[d].m&&S.a[d].m.t<=S.a[d].m.f);if(t.length)e='שעת הסיום מוקדמת מדי ביום '+t.join(', ')+'.'}}$('err').textContent=e;return e}
+function bad(){let e='';const nm=norm(S.name);if(!nm)e='חסר השם שלך.';else if(!NAME.test(nm))e='בשם אפשר לכתוב רק אותיות, מספרים ורווחים.';else if(!/^[0-9]{4}$/.test(S.pin||''))e='צריך קוד אישי של 4 ספרות.';else{const m=DAYS.filter((n,d)=>!Object.keys(S.a[d]||{}).length);if(m.length)e='עוד לא סימנת: '+m.join(', ')+'.';else{const t=DAYS.filter((n,d)=>S.a[d].m&&S.a[d].m.t<=S.a[d].m.f);if(t.length)e='שעת הסיום מוקדמת מדי ביום '+t.join(', ')+'.'}}$('err').textContent=e;return e}
 $('days').onclick=e=>{const{d,b}=e.target.dataset;if(!b)return;const a=S.a[d]||{};if(a[b])delete a[b];else if(b=='x')S.a[d]={x:true};else{delete a.x;a[b]=def[b](+d)}if(!(b=='x'&&S.a[d]?.x))S.a[d]=a;$('err').textContent='';draw();$('b'+d+b).focus()};
 $('days').onchange=e=>{const{d,k,p}=e.target.dataset;if(p){S.a[d][k][p]=e.target.value;link()}};
-$('name').value=S.name;$('note').value=S.note;
+$('name').value=S.name;$('pin').value=S.pin||'';$('pin').oninput=e=>{S.pin=e.target.value=e.target.value.replace(/[^0-9]/g,'');link()};$('note').value=S.note;
 $('name').oninput=e=>{S.name=e.target.value;link()};$('note').oninput=e=>{S.note=e.target.value;link()};
 $('go').onclick=()=>{if(bad())return;const b=$('go');b.disabled=true;b.textContent='שולח…';const end=t=>{b.disabled=false;b.textContent='שליחה';$('err').textContent=t||''};
  const name=norm(S.name).slice(0,30),week=S.week;
  (async()=>{await auth.authStateReady();const u=auth.currentUser||(await tm(signInAnonymously(auth))).user;
  const avail={};for(let d=0;d<6;d++){const x=S.a[d],o={};if(x.m)o.m={f:x.m.f,t:x.m.t};if(x.e)o.e={f:x.e.f};if(x.n)o.n=true;if(x.x)o.x=true;avail[d]=o}
- await tm(setDoc(doc(fs,'subs',week+'_'+u.uid+'_'+hash(name)),{week,name,avail,note:norm(S.note).slice(0,200),at:serverTimestamp()}))})()
+ const pin=S.pin,b=writeBatch(fs);b.set(doc(fs,'claims',name),{pin});b.set(doc(fs,'subs',week+'_'+u.uid+'_'+hash(name)),{week,name,pin,avail,note:norm(S.note).slice(0,200),at:serverTimestamp()});await tm(b.commit())})()
  .then(()=>{end();$('okT').textContent='ההגשה של '+name+' נקלטה, לשבוע '+dm(week)+' עד '+dm(add(week,5));$('frm').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('okT').focus()},
- e=>{console.error(e);end(e.code=='permission-denied'?'ההגשה נדחתה. אם הטופס פתוח הרבה זמן, צריך לרענן את העמוד ולנסות שוב.':'השליחה לא הצליחה. צריך לבדוק שיש אינטרנט ולנסות שוב.')})};
+ e=>{console.error(e);end(e.code=='permission-denied'?'השם הזה כבר רשום עם קוד אחר. אם זה השם שלך ושכחת את הקוד, פונים למנהל. אם יש עוד מישהו עם השם שלך, מוסיפים אות של שם המשפחה.':'השליחה לא הצליחה. צריך לבדוק שיש אינטרנט ולנסות שוב.')})};
 $('again').onclick=()=>{$('ok').hidden=true;$('frm').hidden=false};
 draw();let extra=0;
 const tick=()=>{const l=Math.max(winLeft(),extra-Date.now()),on=l>0;if(WEEK!=ilWeek())return location.reload();
