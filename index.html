@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>הגשת משמרות</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700&display=swap">
+<style>:root{color-scheme:light dark;--bg:light-dark(#fff,#17130c);--ink:light-dark(#1d1508,#f7f0e2);--gold:light-dark(#f8bd3f,#6b4a08);--soft:light-dark(#fff3d6,#2a2212);--line:light-dark(#d9cdb4,#4a3f2a);--mute:light-dark(#6a5d45,#bcae91);--act:light-dark(#1f45c4,#9db4ff);--on:light-dark(#fff,#10183a);--bad:light-dark(#b3201c,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,Arial,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.1;margin:0;font-weight:700}h2,h3,p{margin:0}
+button,select,input,textarea,.go{font:inherit;color:inherit;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;padding:8px 12px}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.main,[aria-pressed=true]{background:var(--act);color:var(--on);border-color:var(--act);font-weight:600}
+header{background:var(--gold);padding:24px max(16px,calc(50vw - 620px))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}[hidden]{display:none!important}.err{color:var(--bad)}.mute{color:var(--mute);font-size:14px}
+.clk{display:block;font-size:32px;line-height:1.2;font-variant-numeric:tabular-nums}
+
+header>*,main{max-width:620px;margin-inline:auto}header p{margin-top:6px}main{padding:20px 16px 48px;display:grid;gap:18px}
+label b{display:block;margin-bottom:4px}input,textarea{width:100%}
+#clkB{position:sticky;top:0;z-index:2;background:#e00b0b;color:#fff;text-align:center;font-weight:600;padding:10px 16px 12px;box-shadow:0 0 26px #ff2a2acc}#clk{display:block;font-size:clamp(40px,12.5vw,64px);line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 0 16px #ffffffa6}
+.day{border-bottom:1.5px solid var(--line);padding-bottom:18px}.day h2{font-size:20px;margin-bottom:8px}.day .row button{flex:1 1 auto}
+.hrs{margin-top:10px;background:var(--soft);border-radius:10px;padding:10px 12px}.hrs b{flex-basis:100%}
+.go{display:block;text-align:center;text-decoration:none;font-size:18px;padding:13px}#copy{width:100%}
+</style></head><body>
+<header><h1>הגשת משמרות</h1><p>מסמנים מתי אפשר לעבוד, ולוחצים שליחה. רק המנהל רואה מה הגשת. אפשר להגיש ולתקן עד יום שלישי ב-8:00 בבוקר.</p></header>
+<div id="clkB">הזמן שנותר להגיש<b id="clk" role="timer"></b></div>
+<main id="shut" hidden><h2>ההגשה סגורה עכשיו</h2><p>אפשר להגיש ולתקן מיום ראשון ב-12:00 עד יום שלישי ב-8:00 בבוקר. אם משהו דחוף, פונים למנהל.</p></main>
+<main id="frm"><label><b>השם שלך</b><input id="name" autocomplete="given-name" maxlength="30" placeholder="שם פרטי"><span class="mute">אותו שם בכל שבוע. אם יש עוד מישהו עם השם שלך, מוסיפים אות של שם המשפחה.</span></label>
+<h2 id="wkT" style="font-size:20px"></h2>
+<div id="days" style="display:grid;gap:18px"></div>
+<label><b>הערה (לא חובה)</b><textarea id="note" rows="2" maxlength="200"></textarea></label>
+<p id="err" class="err" role="alert"></p>
+<button id="go" class="main" style="font-size:18px">שליחה</button></main>
+<main id="ok" hidden><h2 id="okT" tabindex="-1"></h2><p>אם משהו השתנה, אפשר לתקן ולשלוח שוב עד יום שלישי ב-8:00 בבוקר.</p><button id="again">תיקון ההגשה</button></main></main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import{getAuth,onAuthStateChanged,signInAnonymously}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import{getFirestore,doc,setDoc,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import{CFG}from"./config.js";
+{
+const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי'];
+const p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const add=(s,n)=>{const[y,m,d]=s.split('-').map(Number);return iso(new Date(y,m-1,d+n))};
+const dm=s=>{const[,m,d]=s.split('-').map(Number);return d+'/'+m};
+const nextSun=()=>{const t=new Date();return add(iso(t),7-t.getDay())};
+const times=(a,b)=>{const r=[];for(let m=a*60;m<=b*60;m+=30)r.push(p2(m/60|0)+':'+p2(m%60));return r};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const $=i=>document.getElementById(i);
+const left=ms=>{const s=Math.ceil(ms/1000),d=s/86400|0,h=s%86400;return(d?(d==1?'יום אחד':d==2?'יומיים':d+' ימים')+' ו-':'')+p2(h/3600|0)+':'+p2(h%3600/60|0)+':'+p2(h%60)};
+
+
+/* חלון ההגשה: ראשון 12:00 עד שלישי 8:00, שעון ישראל. מי שאוכף אותו הוא firestore.rules */
+const il=()=>{const o=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(p=>[p.type,p.value]));const d=o.year+'-'+o.month+'-'+o.day,u=new Date(d+'T12:00:00Z').getUTCDay();return{d,u,s:u*86400+ +o.hour*3600+ +o.minute*60+ +o.second}};
+const winLeft=()=>{const s=il().s;return s>=43200&&s<201600?(201600-s)*1000:0},ilWeek=()=>{const{d,u}=il();return add(d,7-u)};
+const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
+const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of s){const n=c.codePointAt();a=Math.imul(a^n,2654435761);b=Math.imul(b^n,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
+const tm=(p,ms=15000)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n({code:'timeout'}),ms))]);
+const app=initializeApp(CFG),auth=getAuth(app),fs=getFirestore(app);
+const KEY='shift-form-1';let WEEK=ilWeek(),S={name:'',week:WEEK,a:{},note:''};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){S.name=o.name||'';if(o.week==WEEK)S=o}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const def={m:d=>({f:'05:00',t:d==5?'15:00':'14:00'}),e:()=>({f:'14:00'}),n:()=>true};
+const opts=(l,v)=>l.map(t=>`<option ${t==v?'selected':''}>${t}</option>`).join('');
+const sel=(d,k,p,l,v,n)=>`<select id="s${d}${k}${p}" data-d="${d}" data-k="${k}" data-p="${p}" aria-label="${n}">${opts(l,v)}</select>`;
+function draw(){
+ $('wkT').textContent='משמרות לשבוע '+dm(WEEK)+' עד '+dm(add(WEEK,5));
+ $('days').innerHTML=DAYS.map((n,d)=>{const a=S.a[d]||{},B=(k,t)=>`<button id="b${d}${k}" data-d="${d}" data-b="${k}" aria-pressed="${!!a[k]}">${t}</button>`;
+ return `<section class="day"><h2>יום ${n} ${dm(add(S.week,d))}</h2><div class="row">${d==5?B('m','יכול'):B('m','בוקר')+B('e','ערב')}${d==4?B('n','לילה'):''}${B('x','לא יכול')}</div>`+
+ (a.m?`<div class="hrs row"><b>${d==5?'שישי':'בוקר'}, משעה עד שעה</b>${sel(d,'m','f',times(d==5?4:5,13),a.m.f,'משעה')} עד ${sel(d,'m','t',times(7,d==5?15:17),a.m.t,'עד שעה')}</div>`:'')+
+ (a.e?`<div class="hrs row"><b>ערב, מאיזו שעה</b>${sel(d,'e','f',times(14,20),a.e.f,'מאיזו שעה')} עד הסגירה</div>`:'')+'</section>'}).join('');
+ link()}
+const link=save;
+function bad(){let e='';if(!S.name.trim())e='חסר השם שלך.';else{const m=DAYS.filter((n,d)=>!Object.keys(S.a[d]||{}).length);if(m.length)e='עוד לא סימנת: '+m.join(', ')+'.';else{const t=DAYS.filter((n,d)=>S.a[d].m&&S.a[d].m.t<=S.a[d].m.f);if(t.length)e='שעת הסיום מוקדמת מדי ביום '+t.join(', ')+'.'}}$('err').textContent=e;return e}
+$('days').onclick=e=>{const{d,b}=e.target.dataset;if(!b)return;const a=S.a[d]||{};if(a[b])delete a[b];else if(b=='x')S.a[d]={x:true};else{delete a.x;a[b]=def[b](+d)}if(!(b=='x'&&S.a[d]?.x))S.a[d]=a;$('err').textContent='';draw();$('b'+d+b).focus()};
+$('days').onchange=e=>{const{d,k,p}=e.target.dataset;if(p){S.a[d][k][p]=e.target.value;link()}};
+$('name').value=S.name;$('note').value=S.note;
+$('name').oninput=e=>{S.name=e.target.value;link()};$('note').oninput=e=>{S.note=e.target.value;link()};
+$('go').onclick=()=>{if(bad())return;const b=$('go');b.disabled=true;b.textContent='שולח…';const end=t=>{b.disabled=false;b.textContent='שליחה';$('err').textContent=t||''};
+ const name=norm(S.name).slice(0,30),week=S.week;
+ (async()=>{await auth.authStateReady();const u=auth.currentUser||(await tm(signInAnonymously(auth))).user;
+ const avail={};for(let d=0;d<6;d++){const x=S.a[d],o={};if(x.m)o.m={f:x.m.f,t:x.m.t};if(x.e)o.e={f:x.e.f};if(x.n)o.n=true;if(x.x)o.x=true;avail[d]=o}
+ await tm(setDoc(doc(fs,'subs',week+'_'+u.uid+'_'+hash(name)),{week,name,avail,note:norm(S.note).slice(0,200),at:serverTimestamp()}))})()
+ .then(()=>{end();$('okT').textContent='ההגשה של '+name+' נקלטה, לשבוע '+dm(week)+' עד '+dm(add(week,5));$('frm').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('okT').focus()},
+ e=>{console.error(e);end(e.code=='permission-denied'?'ההגשה נדחתה. אם הטופס פתוח הרבה זמן, צריך לרענן את העמוד ולנסות שוב.':'השליחה לא הצליחה. צריך לבדוק שיש אינטרנט ולנסות שוב.')})};
+$('again').onclick=()=>{$('ok').hidden=true;$('frm').hidden=false};
+draw();let extra=0;
+const tick=()=>{const l=Math.max(winLeft(),extra-Date.now()),on=l>0;if(WEEK!=ilWeek())return location.reload();
+ $('clkB').hidden=!on;$('shut').hidden=on;if(!on){$('frm').hidden=$('ok').hidden=true;return}
+ if($('frm').hidden&&$('ok').hidden)$('frm').hidden=false;const c=Math.ceil(l/1000);$('clk').textContent=p2(c/3600|0)+':'+p2(c%3600/60|0)+':'+p2(c%60)};
+setInterval(tick,1000);tick();
+onSnapshot(doc(fs,'settings/open'),s=>{extra=s.data()?.until||0;tick()},e=>console.error(e));
+}</script></body></html>
