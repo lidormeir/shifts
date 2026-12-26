@@ -92,6 +92,10 @@ $('days').onclick=e=>{const{d,b}=e.target.dataset;if(!b)return;const a=S.a[d]||{
 $('days').onchange=e=>{const{d,k,p}=e.target.dataset;if(p){S.a[d][k][p]=e.target.value;link()}};
 const MON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 $('bdD').innerHTML='<option value="">יום</option>'+Array.from({length:31},(_,i)=>`<option value="${p2(i+1)}">${i+1}</option>`).join('');$('bdM').innerHTML='<option value="">חודש</option>'+MON.map((m,i)=>`<option value="${p2(i+1)}">${m}</option>`).join('');
+/* דף הבית שומר את פרטי העובד המחובר ב-bakery-me. ממלאים ממנו רק שדות ריקים, ויום הולדת רק אם זה אותו שם */
+try{const me=JSON.parse(localStorage.getItem('bakery-me'));if(me){const f=norm(me.first).slice(0,20),l=norm(me.last).slice(0,20);
+ if(!norm(S.first)&&!norm(S.last)){if(f&&NAME.test(f))S.first=f;if(l&&NAME.test(l))S.last=l}
+ if(!S.bd&&typeof me.bd=='string'&&okBd(me.bd)&&f&&norm(S.first)==f&&norm(S.last)==l)S.bd=me.bd}}catch(e){console.error(e)}
 const bdSet=()=>{const[m,d]=(S.bd||'-').split('-');$('bdM').value=m||'';$('bdD').value=d||''};bdSet();
 $('bdD').onchange=$('bdM').onchange=()=>{const m=$('bdM').value,d=$('bdD').value;S.bd=m||d?m+'-'+d:'';link()};
 $('first').value=S.first;$('last').value=S.last;$('pin').value=S.pin||'';$('pin').oninput=e=>{S.pin=e.target.value=e.target.value.replace(/[^0-9]/g,'');link()};$('note').value=S.note;
