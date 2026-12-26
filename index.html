@@ -70,8 +70,8 @@ const sel=(d,k,p,l,v,n)=>`<select id="s${d}${k}${p}" data-d="${d}" data-k="${k}"
 function draw(){
  $('wkT').textContent='משמרות לשבוע '+dm(WEEK)+' עד '+dm(add(WEEK,5));
  $('days').innerHTML=DAYS.map((n,d)=>{const a=S.a[d]||{},i=inf(d),nm=i.n?', '+esc(i.n):'';if(closed(d))return`<section class="day"><h2>יום ${n} ${dm(add(S.week,d))}</h2><p><b>סגור${nm}.</b> אין צורך לסמן.</p></section>`;const B=(k,t)=>`<button id="b${d}${k}" data-d="${d}" data-b="${k}" aria-pressed="${!!a[k]}">${t}</button>`;
- return `<section class="day"><h2>יום ${n} ${dm(add(S.week,d))}</h2>${short(d)?`<p style="margin-bottom:8px"><b>יום קצר, עובדים עד ${short(d).replace(/^0/,'')}${nm}.</b></p>`:''}<div class="row">${one(d)?B('m','יכול'):B('m','בוקר')+B('e','ערב')}${d==4&&!closed(5)?B('n','לילה'):''}${B('x','לא יכול')}</div>`+
- (a.m?`<div class="hrs row"><b>${d==5?'שישי, מ':one(d)?'מ':'בוקר, מ'}שעה עד שעה</b>${sel(d,'m','f',times(d==5?4:5,13).filter(t=>!short(d)||t<short(d)),a.m.f,'משעה')} עד ${sel(d,'m','t',short(d)?times(6,20).filter(t=>t<=short(d)):times(7,d==5?15:17),short(d)&&a.m.t>short(d)?short(d):a.m.t,'עד שעה')}</div>`:'')+
+ return `<section class="day"><h2>יום ${n} ${dm(add(S.week,d))}</h2>${short(d)?`<p style="margin-bottom:8px"><b>ערב חג, עובדים עד ${short(d).replace(/^0/,'')}${nm}.</b></p>`:''}<div class="row">${one(d)?B('m','יכול'):B('m','בוקר')+B('e','ערב')}${d==4&&!closed(5)?B('n','לילה'):''}${B('x','לא יכול')}</div>`+
+ (a.m?`<div class="hrs row"><b>${d==5?'שישי, מ':one(d)?'מ':'בוקר, מ'}שעה עד שעה</b>${sel(d,'m','f',times(one(d)?4:5,13).filter(t=>!short(d)||t<short(d)),a.m.f,'משעה')} עד ${sel(d,'m','t',short(d)?times(6,20).filter(t=>t<=short(d)):times(7,d==5?15:17),short(d)&&a.m.t>short(d)?short(d):a.m.t,'עד שעה')}</div>`:'')+
  (a.e&&!one(d)?`<div class="hrs row"><b>ערב, מאיזו שעה</b>${sel(d,'e','f',times(14,20),a.e.f,'מאיזו שעה')} עד הסגירה</div>`:'')+'</section>'}).join('');
  link()}
 const link=save;
