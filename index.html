@@ -26,9 +26,10 @@ label b{display:block;margin-bottom:4px}input,textarea{width:100%}
 <main id="shut" hidden><h2>ההגשה סגורה עכשיו</h2><p>אפשר להגיש ולתקן מיום ראשון ב-12:00 עד יום שלישי ב-8:00 בבוקר. אם משהו דחוף, פונים למנהל.</p></main>
 <main id="frm"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label><b>שם פרטי</b><input id="first" autocomplete="given-name" maxlength="20"></label><label><b>שם משפחה</b><input id="last" autocomplete="family-name" maxlength="20"></label><span class="mute" style="grid-column:1/-1">לכתוב בכל שבוע בדיוק אותו שם.</span></div>
 <label><b>קוד אישי, 4 ספרות</b><input id="pin" type="text" inputmode="numeric" autocomplete="off" maxlength="4" dir="ltr" style="-webkit-text-security:disc"><span class="mute">פעם ראשונה? בוחרים קוד וזוכרים אותו. מאז רק עם הקוד הזה אפשר להגיש בשם שלך. לא להשתמש בקוד של הבנק או הטלפון.</span></label>
+<div><b>יום הולדת (לא חובה)</b><div class="row" style="margin-top:4px"><select id="bdD" aria-label="יום בחודש"></select><select id="bdM" aria-label="חודש"></select></div><span class="mute">רק יום וחודש, בלי שנה. ביום ההולדת יופיע לך מזל טוב בסידור, שכל הצוות רואה.</span></div>
 <h2 id="wkT" style="font-size:20px"></h2>
 <div id="days" style="display:grid;gap:18px"></div>
-<label><b>הערה (לא חובה)</b><textarea id="note" rows="2" maxlength="200"></textarea></label>
+<label><b>הערה (לא חובה)</b><textarea id="note" rows="2" maxlength="180"></textarea></label>
 <p id="err" class="err" role="alert"></p>
 <button id="go" class="main" style="font-size:18px">שליחה</button></main>
 <main id="ok" hidden><h2 id="okT" tabindex="-1"></h2><p>אם משהו השתנה, אפשר לתקן ולשלוח שוב עד יום שלישי ב-8:00 בבוקר.</p><button id="again">תיקון ההגשה</button></main></main>
@@ -58,7 +59,7 @@ const tm=(p,ms=15000)=>Promise.race([p,new Promise((_,n)=>setTimeout(()=>n({code
 const NAME=/^[א-תa-zA-Z0-9'-]+( [א-תa-zA-Z0-9'-]+)*$/;
 const app=initializeApp(CFG),auth=getAuth(app),fs=getFirestore(app);
 const KEY='shift-form-1';let WEEK=ilWeek(),S={first:'',last:'',week:WEEK,a:{},note:''};
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o){S.first=o.first||'';S.last=o.last||'';S.pin=o.pin||'';S.sent=o.sent||'';if(o.week==WEEK)S={first:'',last:'',...o}}}catch(e){}
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){S.first=o.first||'';S.last=o.last||'';S.pin=o.pin||'';S.sent=o.sent||'';S.bd=o.bd||'';if(o.week==WEEK)S={first:'',last:'',...o}}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 /* לוח החגים הקבוע, לפי התאריך העברי. c סגור, s כמו שישי, e יום רגיל עם סגירה מוקדמת. הגדרה ידנית של תאריך גוברת */
 const heb=dt=>{const o={};new Intl.DateTimeFormat('en-u-ca-hebrew',{day:'numeric',month:'long',timeZone:'UTC'}).formatToParts(new Date(dt+'T12:00:00Z')).forEach(p=>o[p.type]=p.value);return{m:o.month,d:+o.day,w:new Date(dt+'T12:00:00Z').getUTCDay()}};
@@ -85,17 +86,23 @@ function draw(){
  link()}
 const link=save;
 const full=()=>norm(norm(S.first)+' '+norm(S.last));
-function bad(){let e='';const nm=full();if(!norm(S.first))e='חסר שם פרטי.';else if(!norm(S.last))e='חסר שם משפחה.';else if(!NAME.test(nm))e='בשם אפשר לכתוב רק אותיות, מספרים ורווחים.';else if(nm.length>30)e='השם ארוך מדי, עד 30 תווים ביחד.';else if(!/^[0-9]{4}$/.test(S.pin||''))e='צריך קוד אישי של 4 ספרות.';else{const m=DAYS.filter((n,d)=>!Object.keys(eff(d)).length);if(m.length)e='עוד לא סימנת: '+m.join(', ')+'.';else{const t=DAYS.filter((n,d)=>eff(d).m&&eff(d).m.t<=eff(d).m.f);if(t.length)e='שעת הסיום מוקדמת מדי ביום '+t.join(', ')+'.'}}$('err').textContent=e;return e}
+const okBd=b=>/^\d\d-\d\d$/.test(b)&&+b.slice(3)<=[31,29,31,30,31,30,31,31,30,31,30,31][+b.slice(0,2)-1];
+function bad(){let e='';const nm=full();if(!norm(S.first))e='חסר שם פרטי.';else if(!norm(S.last))e='חסר שם משפחה.';else if(!NAME.test(nm))e='בשם אפשר לכתוב רק אותיות, מספרים ורווחים.';else if(nm.length>30)e='השם ארוך מדי, עד 30 תווים ביחד.';else if(!/^[0-9]{4}$/.test(S.pin||''))e='צריך קוד אישי של 4 ספרות.';else if(S.bd&&!okBd(S.bd))e='תאריך יום ההולדת לא תקין. צריך לבחור גם יום וגם חודש.';else{const m=DAYS.filter((n,d)=>!Object.keys(eff(d)).length);if(m.length)e='עוד לא סימנת: '+m.join(', ')+'.';else{const t=DAYS.filter((n,d)=>eff(d).m&&eff(d).m.t<=eff(d).m.f);if(t.length)e='שעת הסיום מוקדמת מדי ביום '+t.join(', ')+'.'}}$('err').textContent=e;return e}
 $('days').onclick=e=>{const{d,b}=e.target.dataset;if(!b)return;const a=S.a[d]||{};if(a[b])delete a[b];else if(b=='x')S.a[d]={x:true};else{delete a.x;a[b]=def[b](+d)}if(!(b=='x'&&S.a[d]?.x))S.a[d]=a;$('err').textContent='';draw();$('b'+d+b).focus()};
 $('days').onchange=e=>{const{d,k,p}=e.target.dataset;if(p){S.a[d][k][p]=e.target.value;link()}};
+const MON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+$('bdD').innerHTML='<option value="">יום</option>'+Array.from({length:31},(_,i)=>`<option value="${p2(i+1)}">${i+1}</option>`).join('');$('bdM').innerHTML='<option value="">חודש</option>'+MON.map((m,i)=>`<option value="${p2(i+1)}">${m}</option>`).join('');
+const bdSet=()=>{const[m,d]=(S.bd||'-').split('-');$('bdM').value=m||'';$('bdD').value=d||''};bdSet();
+$('bdD').onchange=$('bdM').onchange=()=>{const m=$('bdM').value,d=$('bdD').value;S.bd=m||d?m+'-'+d:'';link()};
 $('first').value=S.first;$('last').value=S.last;$('pin').value=S.pin||'';$('pin').oninput=e=>{S.pin=e.target.value=e.target.value.replace(/[^0-9]/g,'');link()};$('note').value=S.note;
-$('first').onchange=$('last').onchange=()=>{if(S.sent&&norm(S.first)&&norm(S.last)&&full()!=S.sent){S.a={};S.pin='';S.note='';S.sent='';$('pin').value=$('note').value='';draw();$('err').textContent='שם אחר, אז הטופס התחיל מחדש. צריך קוד אישי ולסמן את הימים.'}};
+$('first').onchange=$('last').onchange=()=>{if(S.sent&&norm(S.first)&&norm(S.last)&&full()!=S.sent){S.a={};S.pin='';S.note='';S.sent='';S.bd='';bdSet();$('pin').value=$('note').value='';draw();$('err').textContent='שם אחר, אז הטופס התחיל מחדש. צריך קוד אישי ולסמן את הימים.'}};
 $('first').oninput=e=>{S.first=e.target.value;link()};$('last').oninput=e=>{S.last=e.target.value;link()};$('note').oninput=e=>{S.note=e.target.value;link()};
 $('go').onclick=()=>{if(bad())return;const b=$('go');b.disabled=true;b.textContent='שולח…';const end=t=>{b.disabled=false;b.textContent='שליחה';$('err').textContent=t||''};
  const name=full(),fw=norm(S.first).split(' ').length,week=S.week;
  (async()=>{await auth.authStateReady();const u=auth.currentUser||(await tm(signInAnonymously(auth))).user;
  const avail={};for(let d=0;d<6;d++){const x=eff(d),o={};if(x.m)o.m={f:x.m.f,t:x.m.t};if(x.e)o.e={f:x.e.f};if(!x.m&&!x.e)o.x=true;if(pre(d)?x.p:d&&eff(d-1).n)o.n=true;avail[d]=o}
- const pin=S.pin,b=writeBatch(fs);b.set(doc(fs,'claims',name),{pin});b.set(doc(fs,'subs',week+'_'+u.uid+'_'+hash(name)+fw),{week,name,pin,avail,note:norm(S.note).slice(0,200),at:serverTimestamp()});await tm(b.commit())})()
+ /* יום ההולדת נשלח בסוף ההערה, והלוח מפריד אותו. כך לא צריך לשנות את חוקי Firebase */
+ const pin=S.pin,b=writeBatch(fs);b.set(doc(fs,'claims',name),{pin});b.set(doc(fs,'subs',week+'_'+u.uid+'_'+hash(name)+fw),{week,name,pin,avail,note:norm(S.note).replace(/\[bd:.*?\]/g,'').slice(0,180)+(S.bd?'[bd:'+S.bd+']':''),at:serverTimestamp()});await tm(b.commit())})()
  .then(()=>{S.sent=name;save();end();$('okT').textContent='ההגשה של '+name+' נקלטה, לשבוע '+dm(week)+' עד '+dm(add(week,5));$('frm').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('okT').focus()},
  e=>{console.error(e);end(e.code=='permission-denied'?'השם הזה כבר רשום עם קוד אחר. אם זה השם שלך ושכחת את הקוד, פונים למנהל.':'השליחה לא הצליחה. צריך לבדוק שיש אינטרנט ולנסות שוב.')})};
 $('again').onclick=()=>{$('ok').hidden=true;$('frm').hidden=false};
