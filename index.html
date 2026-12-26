@@ -37,7 +37,7 @@ label b{display:block;margin-bottom:4px}input,textarea{width:100%}
 import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInAnonymously}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import{getFirestore,doc,writeBatch,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import{CFG}from"./config.js";
+import{CFG,MAIL}from"./config.js";
 {
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי'];
 const p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
@@ -107,13 +107,15 @@ $('go').onclick=()=>{if(bad())return;const b=$('go');b.disabled=true;b.textConte
  const avail={};for(let d=0;d<6;d++){const x=eff(d),o={};if(x.m)o.m={f:x.m.f,t:x.m.t};if(x.e)o.e={f:x.e.f};if(!x.m&&!x.e)o.x=true;if(pre(d)?x.p:d&&eff(d-1).n)o.n=true;avail[d]=o}
  /* יום ההולדת נשלח בסוף ההערה, והלוח מפריד אותו. כך לא צריך לשנות את חוקי Firebase */
  const pin=S.pin,b=writeBatch(fs);b.set(doc(fs,'claims',name),{pin});b.set(doc(fs,'subs',week+'_'+u.uid+'_'+hash(name)+fw),{week,name,pin,avail,note:norm(S.note).replace(/\[bd:.*?\]/g,'').slice(0,180)+(S.bd?'[bd:'+S.bd+']':''),at:serverTimestamp()});await tm(b.commit())})()
- .then(()=>{S.sent=name;save();end();$('okT').textContent='ההגשה של '+name+' נקלטה, לשבוע '+dm(week)+' עד '+dm(add(week,5));$('frm').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('okT').focus()},
+ .then(()=>{S.sent=name;save();end();ping(name,week);$('okT').textContent='ההגשה של '+name+' נקלטה, לשבוע '+dm(week)+' עד '+dm(add(week,5));$('frm').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('okT').focus()},
  e=>{console.error(e);end(e.code=='permission-denied'?'השם הזה כבר רשום עם קוד אחר. אם זה השם שלך ושכחת את הקוד, פונים למנהל.':'השליחה לא הצליחה. צריך לבדוק שיש אינטרנט ולנסות שוב.')})};
 $('again').onclick=()=>{$('ok').hidden=true;$('frm').hidden=false};
-draw();let extra=0;
+draw();let extra=0,need=19;
 const tick=()=>{const l=Math.max(winLeft(),extra-Date.now()),on=l>0;if(WEEK!=ilWeek())return location.reload();
  $('clkB').hidden=!on;$('shut').hidden=on;if(!on){$('frm').hidden=$('ok').hidden=true;return}
  if($('frm').hidden&&$('ok').hidden)$('frm').hidden=false;const c=Math.ceil(l/1000);$('clk').textContent=p2(c/3600|0)+':'+p2(c%3600/60|0)+':'+p2(c%60)};
 setInterval(tick,1000);tick();
-onSnapshot(doc(fs,'settings/open'),s=>{extra=s.data()?.until||0;const n=s.data()?.days||{};if(JSON.stringify(n)!=JSON.stringify(days)){days=n;draw()}tick()},e=>console.error(e));
+/* עדכון למייל של המנהל, רק אחרי שההגשה נקלטה. אם זה נכשל, ההגשה עצמה לא נפגעת */
+const ping=(name,week)=>{if(!MAIL)return;const go=n=>fetch(MAIL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({name,week,need})}).catch(e=>{console.error(e);if(n)setTimeout(()=>go(n-1),4000)});go(3)};
+onSnapshot(doc(fs,'settings/open'),s=>{extra=s.data()?.until||0;need=s.data()?.need||need;const n=s.data()?.days||{};if(JSON.stringify(n)!=JSON.stringify(days)){days=n;draw()}tick()},e=>console.error(e));
 }</script></body></html>
